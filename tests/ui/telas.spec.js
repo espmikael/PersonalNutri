@@ -141,3 +141,9 @@ test('celular: semana colorida aparece no Hoje e a água vem depois das refeiç�
   const y = async (sel) => (await page.locator(sel).first().boundingBox()).y;
   expect(await y('section[aria-label="Água"]:visible')).toBeGreaterThan(await y('.meal'));
 });
+
+test('Alimentação sem mapa das falhas; a revisão mostra as refeições que mais falharam', async ({ page }) => {
+  await go(page, 'progresso', "UI.prog='comida';render()");
+  await expect(page.locator('section[aria-label="Mapa das falhas"]')).toHaveCount(0);
+  await expect(page.locator('section[aria-label="Revisão da semana"]')).toContainText('Mais falhou nas últimas 4 semanas');
+});
