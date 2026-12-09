@@ -129,7 +129,6 @@ const UI = {
   prog: 'comida',
   pw: 4,
   pday: null,
-  pcell: null,
   dealEdit: false,
   review: null,
   pauseForm: null,
@@ -818,8 +817,6 @@ function dayLines(k, r) {
 }
 /* Fila de dias fora da meta (acima ou abaixo; refeição livre não entra), do mais recente para o mais antigo */
 const OFF = ['over', 'under', 'semreg'];
-/* Nome curto da refeição no mapa do celular: "Café da manhã" → "Café", "Fora do cardápio" → "Fora" */
-const mapShort = (n) => (String(n).length <= 9 ? n : String(n).split(/\s+/)[0]);
 const offQueue = (cells) => cells.filter((c) => c.r && OFF.includes(c.r.st)).map((c) => c.k).reverse();
 function pdDayCard(cells) {
   const q = offQueue(cells);
@@ -848,41 +845,21 @@ function pdDayCard(cells) {
     ${pick.k >= addDays(todayKey(), -MAX_BACK) ? `<button type="button" class="btn small" style="align-self:flex-start" data-act="openday" data-k="${pick.k}">Abrir o dia</button>` : ''}
   </section>`;
 }
-function pdMap(cells) {
-  const rows = sortedPlan().map((m) => ({ id: m.id, name: m.name })).concat([{ id: FORA, name: 'Fora do cardápio' }]);
-  const hit = {};
-  cells.forEach((c) => {
-    if (!c.r) return;
-    const seen = new Set();
-    c.r.cells.forEach((x) => {
-      const key = x.meal + '|' + (c.i % 7);
-      if (seen.has(key + x.kind)) return; seen.add(key + x.kind);
-      const h = hit[key] = hit[key] || { over: [], under: [], livre: [] };
-      if (!h[x.kind].includes(c)) h[x.kind].push(c);
-    });
-  });
-  const sel = UI.pcell && hit[UI.pcell] ? UI.pcell : null;
-  const grid = rows.map((row) => `<div class="pd-maprow"><span class="pd-mapname" title="${esc(row.name)}"><span class="only-desktop">${esc(row.name)}</span><span class="only-mobile">${esc(mapShort(row.name))}</span></span>${WD_SHORT.map((w, j) => {
-    const key = row.id + '|' + j;
-    const h = hit[key];
-    const ov = h ? h.over.length : 0, un = h ? h.under.length : 0, lv = h ? h.livre.length : 0;
-    const n = new Set(h ? h.over.concat(h.under) : []).size;
-    const cls = ov && un ? 'mix' : ov ? 'over' : un ? 'under' : lv ? 'livre' : 'none';
-    const txt = n ? String(n) : lv ? 'L' : '';
-    const aria = n ? n + (n === 1 ? ' falha' : ' falhas') + (lv ? ' e refeição livre' : '') : lv ? 'refeição livre' : 'sem falhas';
-    return `<button type="button" class="pd-cell pd-${cls} ${sel === key ? 'on' : ''}" data-act="pcell" data-v="${esc(key)}" aria-label="${esc(row.name)}, ${w}: ${aria}" ${n || lv ? '' : 'disabled'}>${txt}</button>`;
-  }).join('')}</div>`).join('');
-  let detail = '<div class="small muted">Toque numa casa colorida para ver os dias.</div>';
-  if (sel) {
-    const [mid, j] = sel.split('|');
-    const row = rows.find((x) => x.id === mid);
-    const ds = [...new Set(hit[sel].over.concat(hit[sel].under, hit[sel].livre))].sort((a, b) => b.k.localeCompare(a.k));
-    detail = `<div class="pd-detail"><div style="font-weight:600">${esc(row ? row.name : '')} · ${WD_SHORT[+j]}</div>${ds.map((c) => `<button type="button" class="pd-row" data-act="pday" data-k="${c.k}"><span><strong>${ddmm(c.k)}</strong> <span class="muted">· ${esc(causeTxt(c.r.cause))}</span></span><span class="num pd-t-${c.r.st}">${sgnK(c.r.diff)}</span></button>`).join('')}</div>`;
+/* Refeições que mais falharam nas últimas 4 semanas (dias com registro; pausa e sem registro ficam de fora) */
+function topFails() {
+  const first = firstLogDay();
+  if (!first) return '';
+  const t = todayKey(), cnt = {};
+  for (let i = 1; i <= 28; i++) {
+    const k = addDays(t, -i);
+    if (k < first) break;
+    const r = Core.dayReview(S, k);
+    if (!OFF.includes(r.st) || r.st === 'semreg') continue;
+    new Set(r.cells.filter((c) => c.kind !== 'livre').map((c) => c.meal)).forEach((m) => { cnt[m] = (cnt[m] || 0) + 1; });
   }
-  return `<section class="card stack" aria-label="Mapa das falhas"><div class="between"><h2 class="label">Mapa das falhas</h2><span class="small muted">refeição × dia da semana</span></div>
-    <div class="pd-map"><div class="pd-maprow pd-maphead"><span></span>${WD_SHORT.map((w) => `<span>${w.slice(0, 1)}</span>`).join('')}</div>${grid}</div>
-    <ul class="legend pd-legend"><li><span class="lg pd-over"></span>Comeu a mais</li><li><span class="lg pd-under"></span>Não fez ou fez menos</li>${grid.includes('pd-mix') ? '<li><span class="lg pd-mix"></span>Os dois</li>' : ''}<li><span class="lg pd-livre"></span>Refeição livre</li></ul>
-    ${detail}</section>`;
+  const name = (id) => (id === FORA ? 'Fora do cardápio' : (S.plan.find((m) => m.id === id) || {}).name || 'Refeição removida');
+  const top = Object.entries(cnt).sort((x, y) => y[1] - x[1]).slice(0, 3);
+  return `<div class="small"><span class="muted">Mais falhou nas últimas 4 semanas:</span> ${top.length ? top.map(([id, v]) => `<strong>${esc(name(id))}</strong> (${v}×)`).join(' · ') : 'nenhuma refeição'}</div>`;
 }
 const DEAL_SUG = { semreg: 'Marcar cada refeição logo depois de comer', doce: 'Sem doce em casa', bebida: 'Bebida alcoólica em 1 dia só', refri: 'Refri zero ou água com gás', salgado: 'Jantar pronto antes de sair', porcao: 'Servir o prato uma vez só', outro: 'Anotar antes de comer fora do plano', troca: 'Seguir a opção do plano, sem trocar', menos: 'Comer a porção inteira do plano', semkcal: 'Anotar as calorias das trocas' };
 /* Números da semana numa linha: plano cumprido, proteína, água e peso */
@@ -919,6 +896,7 @@ function pdWeekCard() {
     <div><div class="meal-name">${n ? n + (n === 1 ? ' dia fora da meta' : ' dias fora da meta') : 'Nenhum dia fora da meta'}</div>
     <div class="small muted">${pat ? 'Padrão da semana: ' + pat + '.' : ''}${before.length ? ` Semana anterior: ${nb} ${nb === 1 ? 'dia' : 'dias'}.` : ''}</div></div>
     ${weekLine(ws)}
+    ${topFails()}
     ${prev ? `<div class="pd-deal"><span class="small" style="font-weight:600">Combinado da semana passada</span><span style="font-weight:600">${esc(prev.t)}</span></div>` : ''}
     <div class="stack" style="gap:8px"><span style="font-weight:600">Combinado para esta semana</span>
       ${now && !UI.dealEdit ? `<div class="between" style="align-items:center"><span class="pd-deal-now">${esc(now.t)}</span><button type="button" class="link-btn pri" data-act="dealedit">Trocar</button></div>` : `
@@ -965,7 +943,7 @@ function viewAlimentacao() {
     <ul class="legend pd-legend"><li><span class="lg pd-ok"></span>Na meta</li><li><span class="lg pd-over"></span>Acima</li><li><span class="lg pd-livre"></span>Refeição livre</li><li><span class="lg pd-under"></span>Abaixo</li>${nSem ? '<li><span class="lg pd-semreg"></span>Sem registro</li>' : ''}${nPausa ? '<li><span class="lg pd-pausa"></span>Pausa</li>' : ''}</ul>
   </section>`;
   const dayCard = pdDayCard(cells);
-  return `<div class="split"><div class="col">${summary}<div class="only-mobile col">${dayCard}</div>${pdMap(cells)}</div><div class="col"><div class="only-desktop col">${dayCard}</div>${pdWeekCard()}${pausesCard()}</div></div>`;
+  return `<div class="split"><div class="col">${summary}<div class="only-mobile col">${dayCard}</div></div><div class="col"><div class="only-desktop col">${dayCard}</div>${pdWeekCard()}${pausesCard()}</div></div>`;
 }
 /* Pausas: períodos com nome (férias, viagem, festa) que ficam fora das análises */
 const PAUSE_SUG = ['Férias', 'Viagem de feriado', 'Festa de família', 'Praia'];
@@ -1823,7 +1801,6 @@ const ACT = {
   prog: (el) => { UI.prog = el.dataset.v; render(); },
   pw: (el) => { UI.pw = +el.dataset.v; render(); },
   pday: (el) => { UI.pday = el.dataset.k; render(); if (!matchMedia('(min-width: 900px)').matches) { const c = document.querySelector('.only-mobile .pd-sel'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); } },
-  pcell: (el) => { UI.pcell = UI.pcell === el.dataset.v ? null : el.dataset.v; render(); },
   openday: (el) => {
     const q = offQueue(reviewRange(UI.pw || 4)).filter((k) => k >= addDays(todayKey(), -MAX_BACK));
     const at = q.indexOf(el.dataset.k);
