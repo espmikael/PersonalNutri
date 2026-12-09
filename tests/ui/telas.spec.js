@@ -132,7 +132,6 @@ test('semana em Hoje mostra a situação de cada dia, não a contagem de refeiç
   const today = await page.evaluate(() => (parseKey(todayKey()).getDay() + 6) % 7);
   await expect(boxes.nth(today)).toHaveClass(/wtoday/);
   for (let i = 0; i < today; i++) await expect(boxes.nth(i)).toHaveClass(/pd-(ok|over|under|livre|semreg|pausa)/);
-  await page.locator('.week').screenshot({ path: 'test-results/semana.png' });
 });
 
 test('celular: semana colorida aparece no Hoje e a água vem depois das refeições', async ({ page }, info) => {
