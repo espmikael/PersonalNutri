@@ -257,8 +257,11 @@ function releaseFree(k) {
 const NOTE_TYPES = { troca: 'Comi outra coisa', extra: 'Comi a mais', livre: 'Refeição livre' };
 const NOTE_SHORT = { troca: 'Troca', extra: 'A mais', livre: 'Refeição livre' };
 /* Categoria obrigatória de "comi a mais": é ela que mostra o padrão em Progresso › Alimentação */
-const NOTE_CATS = { doce: 'Doce', bebida: 'Bebida', salgado: 'Salgado ou fast food', porcao: 'Porção maior', outro: 'Outro (fruta, algo leve)' };
-const catTxt = (n) => (n.type === 'extra' && NOTE_CATS[n.cat] ? ' (' + NOTE_CATS[n.cat].toLowerCase() + ')' : '');
+const NOTE_CATS = { doce: 'Doce', refri: 'Refri ou suco', salgado: 'Salgado ou fast food', porcao: 'Porção maior', outro: 'Outro (fruta, algo leve)' };
+/* Anotações antigas usavam 'bebida' para refri ou suco */
+const catKey = (c) => (c === 'bebida' ? 'refri' : c);
+const catName = (c) => NOTE_CATS[catKey(c)] || '';
+const catTxt = (n) => (n.type === 'extra' && catName(n.cat) ? ' (' + catName(n.cat).toLowerCase() + ')' : '');
 /* Versões das funções do core.js presas ao estado atual */
 const notesOf = (k, mid) => Core.notesOf(S, k, mid);
 const optIndex = (meal, k = todayKey()) => Core.optIndex(S, meal, k);
@@ -543,7 +546,7 @@ function noteEditor(withTypes) {
   return `<div class="note-editor" role="group" aria-label="Anotar refeição">
     ${withTypes ? (() => { const T = N.meal === FORA ? FORA_TYPES : NOTE_TYPES; return `<div class="chips">${Object.keys(T).map((t) => `<button type="button" class="chip small-chip ${N.type === t ? 'on' : ''}" aria-pressed="${N.type === t}" data-act="notetype" data-v="${t}">${T[t]}</button>`).join('')}</div>`; })() : ''}
 
-    ${N.type === 'extra' ? `<div class="stack" style="gap:6px"><span class="field">O que foi</span><div class="chips" role="group" aria-label="Categoria">${Object.keys(NOTE_CATS).map((c) => `<button type="button" class="chip small-chip ${N.cat === c ? 'on' : ''}" aria-pressed="${N.cat === c}" data-act="notecat" data-v="${c}">${NOTE_CATS[c]}</button>`).join('')}</div></div>` : ''}
+    ${N.type === 'extra' ? `<div class="stack" style="gap:6px"><span class="field">O que foi</span><div class="chips" role="group" aria-label="Categoria">${Object.keys(NOTE_CATS).map((c) => `<button type="button" class="chip small-chip ${catKey(N.cat) === c ? 'on' : ''}" aria-pressed="${catKey(N.cat) === c}" data-act="notecat" data-v="${c}">${NOTE_CATS[c]}</button>`).join('')}</div></div>` : ''}
     <label class="field">O que você comeu<textarea class="input" id="note-text" data-in="note" data-f="text" rows="2" placeholder="${N.type === 'extra' ? 'ex.: 2 bombons' : 'ex.: 2 fatias de pizza de calabresa'}">${esc(N.text)}</textarea></label>
     ${picking ? foodPicker() : `<button type="button" class="btn dashed" data-act="pickopen" data-v="note">${I.busca} Buscar no banco de alimentos</button>`}
     ${N.items && N.items.length ? `<div class="small muted">Do banco: ${esc(N.items.map((i) => i.food + ' ' + i.qty).join(' · '))}</div>` : ''}
@@ -651,6 +654,8 @@ function viewHoje() {
   const monday = parseKey(k).getDay() === 1;
   const lastWeek = monday ? `<section class="card stack" aria-label="Resumo da semana passada"><div class="between"><h2 class="label">Semana passada</h2><a class="small" style="font-weight:600;text-decoration:none" href="#progresso">Ver mais</a></div>${weekSummary(addDays(ws, -7), true)}</section>` : '';
   const wg = weekGrid(ws);
+  const weekCardMobile = `<a class="card week-card" href="#progresso" aria-label="Semana. Ver em Progresso">${wg.html}</a>`;
+  const drinkMl = wd.reduce((a, d) => a + d.cups * d.ml, 0);
   const side = `<div class="col only-desktop">
     ${shopTodayCard(k)}
     ${heroCard(k)}
@@ -661,12 +666,12 @@ function viewHoje() {
     <section class="card stack" aria-label="Progresso"><h2 class="label">Progresso</h2>
       <div class="grid2"><div><div class="small muted" style="font-weight:600">Peso</div><div class="num big">${lc ? nf(lc.peso, 1) + ' kg' : '—'}</div></div><div><div class="small muted" style="font-weight:600">Cintura</div><div class="num big">${lastMeasure('cintura') ? nf(lastMeasure('cintura').cintura, 1) + ' cm' : '—'}</div></div></div>
       ${wg.html}<a class="small" style="font-weight:600;text-decoration:none" href="#progresso">Fazer check-in</a></section>
-    <section class="card" aria-label="Bebida alcoólica"><div class="small muted" style="font-weight:600">Bebida alcoólica na semana de ${ddmm(ws)}</div><div class="num" style="font-size:22px;color:var(--o-text)">${nf(wd.reduce((a, d) => a + d.cups * d.ml, 0))} ml</div></section>
+    ${drinkMl ? `<section class="card" aria-label="Bebida alcoólica"><div class="small muted" style="font-weight:600">Bebida alcoólica na semana de ${ddmm(ws)}</div><div class="num" style="font-size:22px;color:var(--o-text)">${nf(drinkMl)} ml</div></section>` : ''}
   </div>`;
   const nextId = nextMealId(k);
   const meals = sortedPlan().map((m) => mealCard(m, k, m.id === nextId)).join('') + mealsOfDay(k).filter((m) => m.orphan).map((m) => mealCard(m, k, false)).join('') + (S.plan.length ? foraCard(k) : '');
   return reviewBanner(k) + header(dayTitle(k), dayNav(k)) + pauseBanner(k) + (UI.review || isToday ? '' : `<div class="tip">${I.info}<div>Você está editando ${ddmm(k)}. As marcações, anotações e água vão para esse dia.</div></div>`) +
-    `<div class="split"><div class="col"><div class="only-mobile col">${shopTodayCard(k)}${heroCard(k)}${repBtn}${waterCard(k)}</div>${meals || '<div class="card muted">Nenhuma refeição no plano. <a href="#plano">Montar o plano</a></div>'}<div class="only-mobile col">${lastWeek}${rulesCard(ws)}</div></div>${side}</div>`;
+    `<div class="split"><div class="col"><div class="only-mobile col">${shopTodayCard(k)}${heroCard(k)}${weekCardMobile}${repBtn}</div>${meals || '<div class="card muted">Nenhuma refeição no plano. <a href="#plano">Montar o plano</a></div>'}<div class="only-mobile col">${waterCard(k)}${lastWeek}${rulesCard(ws)}</div></div>${side}</div>`;
 }
 
 /* ---------- Refeição ---------- */
@@ -813,6 +818,8 @@ function dayLines(k, r) {
 }
 /* Fila de dias fora da meta (acima ou abaixo; refeição livre não entra), do mais recente para o mais antigo */
 const OFF = ['over', 'under', 'semreg'];
+/* Nome curto da refeição no mapa do celular: "Café da manhã" → "Café", "Fora do cardápio" → "Fora" */
+const mapShort = (n) => (String(n).length <= 9 ? n : String(n).split(/\s+/)[0]);
 const offQueue = (cells) => cells.filter((c) => c.r && OFF.includes(c.r.st)).map((c) => c.k).reverse();
 function pdDayCard(cells) {
   const q = offQueue(cells);
@@ -855,7 +862,7 @@ function pdMap(cells) {
     });
   });
   const sel = UI.pcell && hit[UI.pcell] ? UI.pcell : null;
-  const grid = rows.map((row) => `<div class="pd-maprow"><span class="pd-mapname">${esc(row.name)}</span>${WD_SHORT.map((w, j) => {
+  const grid = rows.map((row) => `<div class="pd-maprow"><span class="pd-mapname" title="${esc(row.name)}"><span class="only-desktop">${esc(row.name)}</span><span class="only-mobile">${esc(mapShort(row.name))}</span></span>${WD_SHORT.map((w, j) => {
     const key = row.id + '|' + j;
     const h = hit[key];
     const ov = h ? h.over.length : 0, un = h ? h.under.length : 0, lv = h ? h.livre.length : 0;
@@ -877,7 +884,7 @@ function pdMap(cells) {
     <ul class="legend pd-legend"><li><span class="lg pd-over"></span>Comeu a mais</li><li><span class="lg pd-under"></span>Não fez ou fez menos</li>${grid.includes('pd-mix') ? '<li><span class="lg pd-mix"></span>Os dois</li>' : ''}<li><span class="lg pd-livre"></span>Refeição livre</li></ul>
     ${detail}</section>`;
 }
-const DEAL_SUG = { semreg: 'Marcar cada refeição logo depois de comer', doce: 'Sem doce em casa', bebida: 'Bebida alcoólica em 1 dia só', salgado: 'Jantar pronto antes de sair', porcao: 'Servir o prato uma vez só', outro: 'Anotar antes de comer fora do plano', troca: 'Seguir a opção do plano, sem trocar', menos: 'Comer a porção inteira do plano', semkcal: 'Anotar as calorias das trocas' };
+const DEAL_SUG = { semreg: 'Marcar cada refeição logo depois de comer', doce: 'Sem doce em casa', bebida: 'Bebida alcoólica em 1 dia só', refri: 'Refri zero ou água com gás', salgado: 'Jantar pronto antes de sair', porcao: 'Servir o prato uma vez só', outro: 'Anotar antes de comer fora do plano', troca: 'Seguir a opção do plano, sem trocar', menos: 'Comer a porção inteira do plano', semkcal: 'Anotar as calorias das trocas' };
 /* Números da semana numa linha: plano cumprido, proteína, água e peso */
 function weekLine(ws) {
   const w = Core.weekStats(S, ws, addDays(ws, 6) < todayKey() ? addDays(ws, 6) : todayKey());
@@ -1589,9 +1596,9 @@ async function exportHistory() {
           'Carbo (g)': done && !intake.replaced ? pl.c : '', 'Gordura (g)': done && !intake.replaced ? pl.g : '',
           'Anotações': ns.map((n) => (NOTE_SHORT[n.type] || '') + ': ' + (n.text || '') + (num(n.kcal) ? ' (' + n.kcal + ' kcal' + (num(n.p) ? ', ' + n.p + ' g prot.' : '') + ')' : '')).join(' | ')
         });
-        ns.forEach((n) => { textos.push(m.name + ' – ' + (NOTE_SHORT[n.type] || '') + ': ' + (n.text || '')); anotacoes.push({ 'Data': k, 'Refeição': m.name, 'Tipo': NOTE_TYPES[n.type] || n.type, 'Categoria': NOTE_CATS[n.cat] || '', 'O que comeu': n.text || '', 'kcal estimadas': num(n.kcal) || '', 'Proteína (g)': num(n.p) || '', 'Carbo (g)': num(n.c) || '', 'Gordura (g)': num(n.g) || '' }); });
+        ns.forEach((n) => { textos.push(m.name + ' – ' + (NOTE_SHORT[n.type] || '') + ': ' + (n.text || '')); anotacoes.push({ 'Data': k, 'Refeição': m.name, 'Tipo': NOTE_TYPES[n.type] || n.type, 'Categoria': catName(n.cat), 'O que comeu': n.text || '', 'kcal estimadas': num(n.kcal) || '', 'Proteína (g)': num(n.p) || '', 'Carbo (g)': num(n.c) || '', 'Gordura (g)': num(n.g) || '' }); });
       });
-      notesOf(k, FORA).forEach((n) => { kAnot += num(n.kcal); p += num(n.p); c += num(n.c); gg += num(n.g); textos.push('Fora do cardápio: ' + (n.text || '')); anotacoes.push({ 'Data': k, 'Refeição': 'Fora do cardápio', 'Tipo': NOTE_TYPES[n.type] || n.type, 'Categoria': NOTE_CATS[n.cat] || '', 'O que comeu': n.text || '', 'kcal estimadas': num(n.kcal) || '', 'Proteína (g)': num(n.p) || '', 'Carbo (g)': num(n.c) || '', 'Gordura (g)': num(n.g) || '' }); });
+      notesOf(k, FORA).forEach((n) => { kAnot += num(n.kcal); p += num(n.p); c += num(n.c); gg += num(n.g); textos.push('Fora do cardápio: ' + (n.text || '')); anotacoes.push({ 'Data': k, 'Refeição': 'Fora do cardápio', 'Tipo': NOTE_TYPES[n.type] || n.type, 'Categoria': catName(n.cat), 'O que comeu': n.text || '', 'kcal estimadas': num(n.kcal) || '', 'Proteína (g)': num(n.p) || '', 'Carbo (g)': num(n.c) || '', 'Gordura (g)': num(n.g) || '' }); });
       const bebidas = S.drinks.filter((x) => x.date === k);
       const kBeb = bebidas.reduce((a, x) => a + num(x.kcal), 0);
       const ck = S.checkins.find((x) => x.date === k);
@@ -1757,7 +1764,7 @@ const ACT = {
     /* Alimento escolhido no banco mas sem tocar em "Adicionar": entra junto, para as calorias não se perderem */
     if (UI.pick && UI.pick.ctx === 'note' && UI.pick.sel !== null && num(UI.pick.grams)) addPickToNote();
     if (!String(N.text).trim() && !num(N.kcal)) { toast('Escreva o que comeu ou as calorias'); return; }
-    if (N.type === 'extra' && !NOTE_CATS[N.cat]) { toast('Escolha o que foi: doce, bebida, salgado, porção maior ou outro'); return; }
+    if (N.type === 'extra' && !catName(N.cat)) { toast('Escolha o que foi: doce, refri ou suco, salgado, porção maior ou outro'); return; }
     const k = curDay(); const d = dayRec(k);
     const note = { id: uid(), type: N.type, text: String(N.text).trim(), kcal: num(N.kcal) || '', at: new Date().toISOString() };
     if (N.type === 'extra') note.cat = N.cat;

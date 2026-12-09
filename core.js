@@ -279,10 +279,12 @@
      dia com anotação de refeição livre é "livre" (previsto no plano). A causa principal é a que
      mais pesou: categorias das anotações de "comi a mais", trocas, bebida alcoólica ou refeições não feitas. */
   const CAUSES = {
-    doce: 'Doce', bebida: 'Bebida', salgado: 'Salgado ou fast food', porcao: 'Porção maior', outro: 'Comeu além do plano',
+    doce: 'Doce', refri: 'Refri ou suco', bebida: 'Bebida alcoólica', salgado: 'Salgado ou fast food', porcao: 'Porção maior', outro: 'Comeu além do plano',
     troca: 'Trocou por algo mais calórico', pulou: 'Refeição não feita', menos: 'Comeu menos que o plano', livre: 'Refeição livre', plano: 'Plano acima da meta', semkcal: 'Troca sem calorias anotadas', livreextra: 'Refeição livre além do limite da semana', semreg: 'Sem registro'
   };
   /* Refeições livres por semana (Metas). Vazio = 1, o padrão do plano */
+  /* Categoria de "comi a mais": a antiga 'bebida' era refri ou suco (a alcoólica tem registro próprio) */
+  const catOf = (n) => (n.cat === 'bebida' ? 'refri' : n.cat || 'outro');
   const livresPorSemana = (s) => { const v = (s.goals || {}).livres; return v === '' || v === undefined || v === null ? 1 : Math.max(0, Math.round(num(v))); };
   /* Quantas anotações de refeição livre o dia tem */
   const livresDoDia = (s, k) => { const d = s.days && s.days[k]; return d && d.notes ? Object.values(d.notes).reduce((a, arr) => a + (arr || []).filter((n) => n.type === 'livre').length, 0) : 0; };
@@ -320,11 +322,11 @@
         else if (d > 0) { put(over, 'troca', d); cells.push({ meal: m.id, kind: 'over' }); }
         else if (d < -50) { put(under, 'menos', -d); cells.push({ meal: m.id, kind: 'under' }); }
       }
-      ns.filter((n) => n.type === 'extra').forEach((n) => { put(over, n.cat || 'outro', num(n.kcal)); cells.push({ meal: m.id, kind: 'over' }); });
+      ns.filter((n) => n.type === 'extra').forEach((n) => { put(over, catOf(n), num(n.kcal)); cells.push({ meal: m.id, kind: 'over' }); });
     });
     notesOf(s, k, FORA).forEach((n) => {
       if (n.type === 'livre') { livre = true; cells.push({ meal: FORA, kind: 'livre' }); return; }
-      put(over, n.cat || 'outro', num(n.kcal)); cells.push({ meal: FORA, kind: 'over' });
+      put(over, catOf(n), num(n.kcal)); cells.push({ meal: FORA, kind: 'over' });
     });
     if (tot.drink) { put(over, 'bebida', tot.drink); cells.push({ meal: FORA, kind: 'over' }); }
     let st = 'ok';

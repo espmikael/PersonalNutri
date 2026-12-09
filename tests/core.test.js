@@ -258,3 +258,16 @@ test('sem registro: dia sem nada marcado não vira "abaixo"; com uma refeição 
   const meio = base({ days: { [D]: { done: { cafe: true } } } });
   assert.equal(C.dayReview(meio, D).st, 'under');
 });
+
+test('padrões: "comi a mais" de refri ou suco não se mistura com bebida alcoólica (inclusive anotações antigas)', () => {
+  const s = base({
+    goals: { kcal: 900 },
+    days: { [D]: { done: { cafe: true, almoco: true }, notes: { almoco: [{ type: 'extra', cat: 'bebida', kcal: 200 }], _fora: [{ type: 'extra', cat: 'refri', kcal: 100 }] } } },
+    drinks: [{ id: 'b', date: D, cups: 1, ml: 350, kcal: 150 }]
+  });
+  const r = C.dayReview(s, D);
+  assert.equal(r.over.refri, 300);
+  assert.equal(r.over.bebida, 150);
+  assert.equal(C.CAUSES.refri, 'Refri ou suco');
+  assert.equal(C.CAUSES.bebida, 'Bebida alcoólica');
+});

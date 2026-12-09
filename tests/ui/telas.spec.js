@@ -125,7 +125,7 @@ test('campo de horário tem a mesma altura do campo de nome no editor do plano',
 test('semana em Hoje mostra a situação de cada dia, não a contagem de refeições', async ({ page }, info) => {
   test.skip(info.project.name !== 'pc', 'o card fica na coluna do PC');
   await go(page, '');
-  const boxes = page.locator('.week .wbox');
+  const boxes = page.locator('section[aria-label="Progresso"] .week .wbox');
   await expect(boxes).toHaveCount(7);
   const txt = (await boxes.allInnerTexts()).join('');
   expect(txt).not.toMatch(/\d/);
@@ -133,4 +133,12 @@ test('semana em Hoje mostra a situação de cada dia, não a contagem de refeiç
   await expect(boxes.nth(today)).toHaveClass(/wtoday/);
   for (let i = 0; i < today; i++) await expect(boxes.nth(i)).toHaveClass(/pd-(ok|over|under|livre|semreg|pausa)/);
   await page.locator('.week').screenshot({ path: 'test-results/semana.png' });
+});
+
+test('celular: semana colorida aparece no Hoje e a água vem depois das refeições', async ({ page }, info) => {
+  test.skip(info.project.name !== 'celular', 'layout do celular');
+  await go(page, 'hoje');
+  await expect(page.locator('.week-card .wbox')).toHaveCount(7);
+  const y = async (sel) => (await page.locator(sel).first().boundingBox()).y;
+  expect(await y('section[aria-label="Água"]:visible')).toBeGreaterThan(await y('.meal'));
 });
