@@ -151,6 +151,7 @@ textarea.input { padding: 10px 12px; min-height: 64px; resize: vertical; }
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .week > div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .week .today { color: var(--pri-text); font-weight: 700; }
+.week-card { display: block; padding: 14px 16px; color: inherit; text-decoration: none; }
 .wbox { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; border: 1.5px solid var(--line); }
 .wbox[class*="pd-"] { border-color: transparent; }
 .wbox.pd-ok svg { width: 18px; height: 18px; }
@@ -178,7 +179,7 @@ textarea.input { padding: 10px 12px; min-height: 64px; resize: vertical; }
   .meal-tab .nm { flex-direction: column; align-items: flex-start; gap: 2px; }
 }
 .item-head { display: none; }
-.item-row { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr; grid-template-areas: "food food food food del" "qty k p c g"; gap: 6px; border: 1.5px solid var(--line); border-radius: 14px; padding: 10px; }
+.item-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-areas: "food food food food food del" "qty qty qty qty k k" "p p c c g g"; gap: 6px; border: 1.5px solid var(--line); border-radius: 14px; padding: 10px; }
 .item-row .f-food { grid-area: food; } .item-row .f-qty { grid-area: qty; } .item-row .f-k { grid-area: k; } .item-row .f-p { grid-area: p; } .item-row .f-c { grid-area: c; } .item-row .f-g { grid-area: g; } .item-row .f-del { grid-area: del; justify-self: end; }
 .item-row .mini { display: block; font-size: 11px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
 .item-row .input { min-height: 40px; padding: 0 8px; font-size: 15px; }
